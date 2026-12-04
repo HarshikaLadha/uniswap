@@ -1,0 +1,60 @@
+flowchart LR
+    Guest((Guest))
+    Student((Verified Student))
+    Admin((Campus Admin))
+
+    subgraph Onboarding & Identity
+        UC1[UC-01: Register & Verify Email OTP]
+        UC2[UC-02: Login / Password Reset]
+        UC3[UC-03: Upload Student ID Card]
+        UC4[UC-04: Manage Profile & UPI ID]
+    end
+
+    subgraph Marketplace & Pricing
+        UC5[UC-05: Browse, Search & Filter]
+        UC6[UC-06: Create / Edit / Relist Item]
+        UC7[UC-07: Live Algorithmic Price Valuation]
+        UC8[UC-08: Attach Purchase Proof]
+        UC9[UC-09: Wishlist & Price-Drop Alerts]
+    end
+
+    subgraph Transactions & Communication
+        UC10[UC-10: Peer Chat with 3s Polling]
+        UC11[UC-11: Checkout via Razorpay / UPI / Cash]
+        UC12[UC-12: Confirm Handover & Release Escrow]
+        UC13[UC-13: Print Invoice & Submit Review]
+        UC14[UC-14: Report Listing / User or Dispute Order]
+    end
+
+    subgraph Admin Console
+        UC15[UC-15: Approve / Reject Student IDs]
+        UC16[UC-16: Moderate Listings & Purchase Proofs]
+        UC17[UC-17: Manage Categories & Depreciation Rates]
+        UC18[UC-18: Resolve Reports & Refund Escrow]
+        UC19[UC-19: View Dashboards, Activity Log & CSV Exports]
+    end
+
+    Guest --> UC1
+    Guest --> UC2
+    Guest --> UC5
+
+    Student --> UC2
+    Student --> UC3
+    Student --> UC4
+    Student --> UC5
+    Student --> UC6
+    Student --> UC7
+    Student --> UC8
+    Student --> UC9
+    Student --> UC10
+    Student --> UC11
+    Student --> UC12
+    Student --> UC13
+    Student --> UC14
+
+    Admin --> UC2
+    Admin --> UC15
+    Admin --> UC16
+    Admin --> UC17
+    Admin --> UC18
+    Admin --> UC19

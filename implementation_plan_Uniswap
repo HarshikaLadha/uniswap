@@ -1,0 +1,245 @@
+# Implementation Plan: UniSwap – Student-to-Student Second-Hand Marketplace
+
+UniSwap is an end-to-end, production-grade, student-to-student marketplace web application tailored for JECRC University, Jaipur (BCA Final Semester Major Project). It features a unique **Price Transparency & Historical Depreciation Engine**, student ID verification badges, buyer-seller chat, multi-channel checkout (Razorpay Escrow, Seller UPI QR, Cash on Meetup), student dashboards, and a comprehensive role-based admin suite.
+
+---
+
+## 1. System Architecture & Tech Stack
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Front-End Client (Browser)                      │
+│  HTML5 + Vanilla CSS3 + Modern ES6 JS (fetch API)                      │
+│  Bootstrap 5.3 (Grid/Modals) + Bootstrap Icons + Chart.js + QR Lib     │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ HTTP(S) / AJAX JSON Requests
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                        PHP 8+ Application Server                       │
+│  Apache (XAMPP) / Procedural + Clean Modular OOP Architecture         │
+│  - Session & CSRF Security Layer (csrf.php, auth.php)                  │
+│  - Image Processing (GD Library thumbnail & compression)               │
+│  - Price Transparency Engine (depreciation & history blend)            │
+│  - Secure File Serving (protected ID cards & proof invoices)           │
+│  - PHPMailer (SMTP / DEV_MODE log & on-screen fallback)                │
+│  - Razorpay SDK / Test Verification (HMAC SHA256)                      │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ PDO Prepared Statements
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                      MySQL / MariaDB Database                          │
+│  InnoDB Engine, utf8mb4 charset, Foreign Key Constraints, FULLTEXT     │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Directory & Component Layout
+
+```
+uniswap/
+├── index.php                      # Landing page with hero, search, categories, featured & stats
+├── composer.json                  # Dependencies: phpmailer/phpmailer, razorpay/razorpay
+├── config/
+│   ├── config.example.php         # Documented template config with test keys & DEV_MODE
+│   ├── config.php                 # Active local configuration (ignored by git)
+│   └── db.php                     # PDO singleton/factory with persistent connection settings
+├── includes/
+│   ├── header.php                 # Sticky navbar, notifications bell, chat icon, user menu
+│   ├── footer.php                 # Footer with quick links, campus address, disclaimer
+│   ├── auth.php                   # Auth helper guards (require_login, require_verified, require_admin)
+│   ├── functions.php              # Global helpers: e() escaping, format_price(), time_ago(), upload_file()
+│   ├── csrf.php                   # Token generator & strict validator for POST/AJAX
+│   ├── mailer.php                 # PHPMailer wrapper with DEV_MODE support
+│   └── price_engine.php           # Algorithmic pricing calculations & market tag generator
+├── auth/
+│   ├── register.php               # Student signup with client/server validation & password strength
+│   ├── login.php                  # Rate-limited login with session regeneration
+│   ├── logout.php                 # Secure session destruction
+│   ├── verify_otp.php             # 6-digit OTP verification with timer & DEV_MODE display
+│   ├── forgot_password.php        # Password reset initiation via OTP
+│   └── reset_password.php         # New password submission
+├── student/
+│   ├── dashboard.php              # Metrics cards, sales chart (Chart.js), quick actions
+│   ├── profile.php                # Profile editor, avatar upload, UPI ID config, public preview
+│   ├── verification.php           # Student ID card upload & university email verification
+│   ├── my_listings.php            # Active, reserved, and sold listings with relist & edit options
+│   ├── my_orders.php              # Purchases with invoice viewing and delivery confirmation
+│   ├── my_sales.php               # Sales tracker with buyer meetup details & status transitions
+│   ├── wishlist.php               # Saved items with live price indicators
+│   └── notifications.php          # Notification history & mark-all-as-read
+├── products/
+│   ├── browse.php                 # Dynamic marketplace with live search, filters & AJAX pagination
+│   ├── view.php                   # Product details, image zoom/lightbox, price history, seller card
+│   ├── create.php                 # Multi-image drag & drop upload, proof attachment, price suggestion
+│   ├── edit.php                   # Listing modification
+│   └── delete.php                 # Soft-delete / listing removal
+├── chat/
+│   ├── inbox.php                  # Conversation list with unread badges
+│   └── conversation.php           # Real-time chat interface with 3s polling & quick response chips
+├── orders/
+│   ├── checkout.php               # Meetup selector + Razorpay / UPI QR / Cash on Meetup
+│   ├── payment_success.php        # Transaction receipt & order summary
+│   ├── confirm_delivery.php       # Escrow release confirmation ("I received the item")
+│   └── invoice.php                # Printable HTML/PDF-ready invoice
+├── admin/
+│   ├── dashboard.php              # Admin overview with Chart.js analytics & platform metrics
+│   ├── users.php                  # User search, block/unblock, role inspection, CSV export
+│   ├── verifications.php          # Student ID approval/rejection queue with note
+│   ├── products.php               # Listing moderation & soft-delete control
+│   ├── categories.php             # Category CRUD with annual depreciation rate setting
+│   ├── reports.php                # Listing/user dispute & report resolution
+│   ├── orders.php                 # Order oversight, escrow release, refund flag
+│   └── price_reference.php        # Price engine base parameters & condition multipliers
+├── api/
+│   ├── search.php                 # Debounced fulltext search & filtered product fetch
+│   ├── wishlist_toggle.php        # AJAX bookmark toggle
+│   ├── messages_send.php          # Chat message dispatch
+│   ├── messages_poll.php          # Long/short polling endpoint for chat updates
+│   ├── price_suggest.php          # Live price recommendation endpoint
+│   ├── razorpay_order.php         # Server-side Razorpay order creation
+│   ├── razorpay_verify.php        # Server-side HMAC SHA256 signature verification
+│   ├── notifications.php          # Notification fetch and read status updater
+│   └── report.php                 # Flagging listing or user
+├── assets/
+│   ├── css/
+│   │   ├── main.css               # Premium design tokens, Indigo/Teal theme, typography
+│   │   └── components.css         # Cards, badges, timeline, modals, chat bubbles
+│   ├── js/
+│   │   ├── app.js                 # Shared fetch wrapper with CSRF injection & toast system
+│   │   ├── chat.js                # Chat polling & bubble renderer
+│   │   ├── search.js              # Live search, filter state management, infinite/AJAX pagination
+│   │   └── uploader.js            # Drag-and-drop multi-file previewer & reorder
+│   └── img/                       # Brand logos, placeholder graphics, category icons
+├── uploads/                       # Secured uploads with .htaccess script execution blocking
+│   ├── products/
+│   ├── proofs/                    # Protected invoices/bills
+│   ├── id_cards/                  # Protected student ID cards
+│   └── avatars/
+├── database/
+│   ├── schema.sql                 # Complete relational schema (17 tables, FKs, indexes)
+│   └── seed.sql                   # Admin, 5 students, 10 categories, 25+ products, history, orders
+├── docs/                          # BCA Major Project Academic Documentation
+│   ├── ERD.md                     # Mermaid Entity-Relationship Diagram
+│   ├── DFD.md                     # Mermaid Data Flow Diagrams (Level 0 and Level 1)
+│   ├── use_cases.md               # Detailed actor use-case specifications
+│   ├── test_cases.md              # 40+ comprehensive module-wise test cases
+│   └── user_manual.md             # Student & Admin operational manual
+└── README.md                      # Setup guide, XAMPP instructions, credentials, architecture overview
+```
+
+---
+
+## 3. Database Schema Blueprint (17 Tables)
+
+1. **`users`**: `id`, `full_name`, `email` (unique), `phone`, `password_hash`, `role` (student/admin), `university_id_no`, `course`, `year`, `hostel_or_area`, `city`, `avatar`, `email_verified` (bool), `verification_status` (unverified/pending/verified/rejected), `is_blocked` (bool), `upi_id`, `created_at`, `updated_at`.
+2. **`email_otps`**: `id`, `user_id`, `otp_hash`, `purpose` (signup/reset), `expires_at`, `attempts`, `used`, `created_at`.
+3. **`student_verifications`**: `id`, `user_id`, `id_card_image`, `university_email`, `status` (pending/verified/rejected), `admin_note`, `reviewed_by`, `reviewed_at`, `created_at`.
+4. **`categories`**: `id`, `name`, `slug`, `icon`, `depreciation_rate_per_year` (DECIMAL 4,2), `description`, `created_at`.
+5. **`products`**: `id`, `seller_id`, `category_id`, `title`, `description`, `price`, `claimed_original_price`, `original_price_status` (verified/unverified), `purchase_year`, `condition` (new/like_new/good/fair/poor), `campus_location`, `city`, `status` (available/reserved/sold/removed), `views`, `created_at`, `updated_at` + FULLTEXT(`title`, `description`).
+6. **`product_images`**: `id`, `product_id`, `image_path`, `thumbnail_path`, `is_primary`, `sort_order`, `created_at`.
+7. **`purchase_proofs`**: `id`, `product_id`, `file_path`, `proof_type` (bill/invoice/warranty/screenshot), `verified_by_admin` (bool), `admin_note`, `created_at`.
+8. **`product_history`**: `id`, `product_id`, `from_user_id` (nullable), `to_user_id`, `sale_price`, `source` (uniswap/external_declared), `proof_id` (nullable), `recorded_at`.
+9. **`conversations`**: `id`, `product_id`, `buyer_id`, `seller_id`, `created_at` (UNIQUE `product_id`, `buyer_id`).
+10. **`messages`**: `id`, `conversation_id`, `sender_id`, `body`, `is_read`, `created_at`.
+11. **`orders`**: `id`, `order_number`, `product_id`, `buyer_id`, `seller_id`, `amount`, `payment_method` (razorpay/upi_qr/cash_on_meetup), `payment_status` (pending/paid/held/refunded), `order_status` (placed/seller_confirmed/completed/cancelled/disputed), `meetup_location`, `meetup_time`, `utr_number`, `buyer_confirmed_at`, `seller_confirmed_at`, `created_at`, `completed_at`.
+12. **`payments`**: `id`, `order_id`, `gateway`, `gateway_order_id`, `gateway_payment_id`, `gateway_signature`, `amount`, `status`, `raw_response` (JSON), `created_at`.
+13. **`reviews`**: `id`, `order_id`, `reviewer_id`, `reviewee_id`, `rating` (TINYINT 1-5), `comment`, `created_at` (UNIQUE `order_id`, `reviewer_id`).
+14. **`wishlists`**: `user_id`, `product_id`, `created_at` (PK: `user_id`, `product_id`).
+15. **`reports`**: `id`, `reporter_id`, `product_id` (nullable), `user_id` (nullable), `reason`, `details`, `status` (open/resolved/dismissed), `created_at`.
+16. **`notifications`**: `id`, `user_id`, `type`, `message`, `link`, `is_read`, `created_at`.
+17. **`activity_log`**: `id`, `user_id`, `action`, `ip`, `user_agent`, `created_at`.
+
+---
+
+## 4. Key Engineering Modules & Logic
+
+### 4.1 Price Suggestion Engine (`includes/price_engine.php`)
+```php
+// Inputs: category depreciation rate (r), age (t), condition multiplier (m), original price (P_orig)
+// Trust multiplier for unverified claims: 0.8
+$trust = $is_verified_proof ? 1.0 : 0.8;
+$effective_orig = $claimed_orig * $trust;
+$base_price = $effective_orig * pow((1 - $depreciation_rate), $age) * $condition_multiplier;
+
+// Blend with median sold price if >= 3 comparable sold products exist in category/keywords:
+if ($sold_comparables_count >= 3) {
+    $final_recommended = (0.6 * $base_price) + (0.4 * $median_sold_price);
+} else {
+    $final_recommended = $base_price;
+}
+
+$min_range = round($final_recommended * 0.88);
+$max_range = round($final_recommended * 1.12);
+
+// Market Tag:
+// If price < min_range => "Great Deal / Below Market" (Green)
+// If price <= max_range => "Fair Market Price" (Teal/Indigo)
+// If price > max_range => "Above Market Price" (Amber)
+// Price Mismatch Warning: If claimed_orig > 1.30 * max_verified_history => Flag Warning (Red)
+```
+
+### 4.2 Multi-Method Payment & Escrow Workflow
+1. **Razorpay Online Escrow**:
+   - Client requests order creation -> `api/razorpay_order.php` initiates order with Razorpay test credentials.
+   - Client opens `RazorpayCheckout` popup.
+   - On completion, `api/razorpay_verify.php` verifies `hash_hmac('sha256', order_id . "|" . payment_id, secret)`.
+   - Payment status set to `held` (escrow). The seller brings the product to campus meetup; the buyer inspects and clicks "Confirm Receipt" in `confirm_delivery.php`, releasing funds and completing the transaction.
+2. **Direct Seller UPI QR**:
+   - Seller saves UPI VPA (`example@okhdfcbank`) in profile.
+   - Checkout dynamically generates UPI Intent string: `upi://pay?pa={vpa}&pn={seller}&am={price}&tn=UniSwap-{order_no}`.
+   - Rendered using client-side QR generator (`qrcode.min.js`).
+   - Buyer scans with PhonePe/GPay/Paytm, submits 12-digit UTR/Ref number.
+   - Seller verifies payment received and clicks "Confirm Payment & Delivery".
+3. **Cash on Meetup**:
+   - Reserving the item sets product status to `reserved`.
+   - Buyer and seller meet at agreed campus spot (e.g., JECRC Cafeteria, Central Lawn).
+   - Cash exchanged; seller marks order completed.
+
+### 4.3 Student ID Verification & Badge System
+- New user register -> Email OTP verification.
+- User profile shows **Unverified Student** (limited to browsing & chat-read).
+- User submits College ID Card scan & university email -> Status changes to **Pending Review**.
+- Admin reviews ID card in Admin Portal -> Clicks Approve -> Status changes to **Verified Student**.
+- Verified badge (Blue shield with graduation cap) appears across listings, seller profile, and chat.
+- User is now permitted to list items, make offers, and execute purchases.
+
+### 4.4 File Security & Protected Serving
+- Direct script execution in `uploads/` blocked via `.htaccess`:
+  ```apache
+  Options -Indexes
+  php_flag engine off
+  RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .phps
+  <FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps)$">
+      Deny from all
+  </FilesMatch>
+  ```
+- Student ID cards (`uploads/id_cards/`) and Purchase Proofs (`uploads/proofs/`) are served via `serve_file.php?type=id_card&id=123` with strict authentication and role-checking (only admin or the file owner can download/view).
+
+---
+
+## 5. Phased Implementation Roadmap
+
+- **Phase 1**: Database foundation (`schema.sql`, `seed.sql`), configurations (`config.example.php`, `config.php`, `db.php`), Composer setup, core helper functions (`functions.php`, `csrf.php`, `auth.php`).
+- **Phase 2**: Front-end design system (`main.css`, `components.css`, `app.js`), global header & footer, authentication flow (Register, OTP, Login, Password Reset, Student Verification upload).
+- **Phase 3**: Product listing engine (Add/Edit product with drag-and-drop multi-image preview, GD compression/thumbnails, purchase proof upload, soft-delete, and relist logic).
+- **Phase 4**: Unique Price Suggestion Engine (`price_engine.php`, `api/price_suggest.php`), product history timeline, and price verification warning badges.
+- **Phase 5**: Marketplace browse & search page (live debounced search, filters, AJAX pagination without reload), product detail page with image gallery and seller transparency card.
+- **Phase 6**: Buyer-Seller chat system (inbox, conversation view, 3-second polling, read receipts, quick reply buttons).
+- **Phase 7**: Checkout and 3-way payment subsystem (Razorpay integration with HMAC verification, dynamic Seller UPI QR with UTR submission, Cash on Meetup reservation, delivery confirmation, and printable invoice).
+- **Phase 8**: Reviews & rating system, real-time in-app notification dropdown, student dashboard with Chart.js analytics, and public seller profiles.
+- **Phase 9**: Comprehensive admin suite (dashboard charts, user moderation, student ID verification modal, purchase proof verification, category CRUD with depreciation rates, reports, and CSV export).
+- **Phase 10**: Informational pages (About, Contact, FAQ, Terms, Privacy, 404, 403), full academic project documentation in `/docs/` (Mermaid ERD, DFD Level 0 & 1, 40+ Test Cases, User Manual), comprehensive README.md, and end-to-end browser testing.
+
+---
+
+## 6. Verification and Acceptance Criteria
+Every visible feature must be thoroughly operational:
+1. Registration -> OTP generation (with DEV_MODE on-screen support) -> Login with lockout protection.
+2. ID Card upload -> Admin review -> Verified badge unlocked.
+3. Add listing -> Drag & drop 3 images -> Price engine calculates recommendation -> Proof attached.
+4. Search -> Dynamic filters -> Product card displays "Good Deal" badge.
+5. Buyer initiates chat -> Polling sends message back and forth.
+6. Checkout -> Complete order via Razorpay / UPI QR / Cash -> Release escrow -> Review seller.
+7. Admin verifies proof and moderates reports -> CSV export works.
+8. Zero console errors, strict CSRF validation on all POST/fetch requests, prepared statements on 100% of SQL queries.

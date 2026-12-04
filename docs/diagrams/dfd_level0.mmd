@@ -1,0 +1,27 @@
+flowchart TD
+    subgraph External Entities
+        Student["Verified Student (Buyer / Seller)"]
+        Admin["Campus Administrator"]
+        Razorpay["Payment Gateway (Razorpay Checkout)"]
+        SMTP["Email Subsystem (PHPMailer / DEV OTP Log)"]
+    end
+
+    System(("UniSwap Platform<br/>(Campus Second-Hand Marketplace)"))
+
+    Student -->|"Registration, OTP, ID Card, Proofs"| System
+    Student -->|"Listings, Photos, Condition, Asking Price"| System
+    Student -->|"Chat Messages, Order Checkout, UTR, Disputes"| System
+    Student -->|"Delivery Confirmation, Peer Reviews, Inquiries"| System
+
+    System -->|"OTP Alerts, Verified Badges, Price-Drop & Order Notifications"| Student
+    System -->|"Recommended Price Range, Deal Quality Tags, Provenance History"| Student
+    System -->|"Search Results, 3s Polled Chat, Printable Handover Invoice"| Student
+
+    Admin -->|"ID Approvals, Proof Reviews, Category Depreciation Rates"| System
+    Admin -->|"Report Resolutions, Order Overrides, Refunds, User Blocks"| System
+    System -->|"KPIs, Chart.js Analytics, Queues, Activity Log, CSV Exports"| Admin
+
+    System -->|"Server-Side Order Creation & Amounts"| Razorpay
+    Razorpay -->|"HMAC SHA256 Payment Signature Verification"| System
+
+    System -->|"OTP Codes & Admin Contact Emails"| SMTP

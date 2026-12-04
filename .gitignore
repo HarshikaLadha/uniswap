@@ -1,0 +1,41 @@
+# Configuration & secrets
+config/config.php
+.env
+.env.*
+*.env
+
+# Composer dependencies
+vendor/
+composer.lock
+
+# Database dumps (keep schema.sql and seed.sql only)
+database/*.sql
+!database/schema.sql
+!database/seed.sql
+
+# Uploads directory contents except .htaccess and .gitkeep placeholders
+uploads/*
+!uploads/.htaccess
+!uploads/products/
+!uploads/proofs/
+!uploads/id_cards/
+!uploads/avatars/
+uploads/products/*
+!uploads/products/.htaccess
+!uploads/products/.gitkeep
+uploads/proofs/*
+!uploads/proofs/.htaccess
+!uploads/proofs/.gitkeep
+uploads/id_cards/*
+!uploads/id_cards/.htaccess
+!uploads/id_cards/.gitkeep
+uploads/avatars/*
+!uploads/avatars/.htaccess
+!uploads/avatars/.gitkeep
+
+# System, database data, and logs
+logs/
+mysql_data/
+.DS_Store
+Thumbs.db
+*.log

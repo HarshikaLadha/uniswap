@@ -1,0 +1,14 @@
+{
+  "name": "uniswap/marketplace",
+  "description": "UniSwap - A Student-to-Student Second-Hand Marketplace for JECRC University, Jaipur",
+  "type": "project",
+  "require": {
+    "php": ">=8.0",
+    "phpmailer/phpmailer": "^6.8",
+    "razorpay/razorpay": "^2.9"
+  },
+  "config": {
+    "platform-check": false,
+    "allow-plugins": {}
+  }
+}

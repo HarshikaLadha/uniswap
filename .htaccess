@@ -1,0 +1,14 @@
+# Shared-hosting safe root security rules (no php_flag / php_value / Options)
+DirectoryIndex index.php index.html
+IndexIgnore *
+
+# Protect sensitive project metadata & lockfiles from direct download
+<FilesMatch "(?i)^(composer\.(json|lock)|\.gitignore|.*\.sql|.*\.md)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
